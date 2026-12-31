@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Fuse from "fuse.js";
 import Link from "next/link";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -117,6 +118,23 @@ const PRICE_PRESETS = [
   { label: "Rs. 5,000+", min: "5000", max: "" },
 ];
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\function filterProducts(items, f, query = "") {");
+}
+
+function getSearchableText(product) {
+  return [
+    product.name,
+    product.description,
+    product.sku,
+    product.store?.name,
+    product.store?.description,
+    product.category?.name,
+    product.category?.label,
+    product.subcategory?.name,
+  ].filter(Boolean).join(" ");
+}
+
 function filterProducts(items, f, query = "") {
   const q = query.trim().toLocaleLowerCase();
   const min = f.min === "" ? null : Number(f.min);
@@ -129,23 +147,7 @@ function filterProducts(items, f, query = "") {
     if (max !== null && price > max) return false;
     if (f.inStock && p.stock <= 0) return false;
 
-    if (q) {
-      const searchableText = [
-        p.name,
-        p.description,
-        p.sku,
-        p.store?.name,
-        p.store?.description,
-        p.category?.name,
-        p.category?.label,
-        p.subcategory?.name,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLocaleLowerCase();
-
-      if (!searchableText.includes(q)) return false;
-    }
+    if (q && !getSearchableText(p).toLocaleLowerCase().includes(q)) return false;
 
     return true;
   });
@@ -601,13 +603,88 @@ export default function ShopPage() {
   const { allitems, allstores, cart, address, user } = useSelector((s) => s.user);
 
   const [query, setQuery] = useState(() => searchParams.get("search") ?? "");
+  const [searchResults, setSearchResults] = useState(null);
+  const [searchState, setSearchState] = useState({ loading: false, aiUnavailable: false });
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [cartOpen, setCartOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
 
+  const fuseIndex = useMemo(
+    () => new Fuse(allitems, {
+      includeScore: true,
+      shouldSort: true,
+      threshold: 0.38,
+      ignoreLocation: true,
+      minMatchCharLength: 2,
+      keys: [
+        { name: "name", weight: 0.4 },
+        { name: "sku", weight: 0.2 },
+        { name: "store.name", weight: 0.15 },
+        { name: "category.label", weight: 0.1 },
+        { name: "subcategory.name", weight: 0.1 },
+        { name: "description", weight: 0.05 },
+      ],
+    }),
+    [allitems]
+  );
+
+  const runAdvancedSearch = useCallback(async (searchTerm) => {
+    const term = searchTerm.trim();
+    if (!term) {
+      setSearchResults(null);
+      setSearchState({ loading: false, aiUnavailable: false });
+      return;
+    }
+
+    setSearchState({ loading: true, aiUnavailable: false });
+    let aiUnavailable = false;
+
+    try {
+      // All three stages run for every query; none is a fallback for another.
+      const [exactMatches, fuzzyMatches, aiMatches] = await Promise.all([
+        Promise.resolve().then(() => {
+          const exactPhrase = new RegExp(escapeRegExp(term), "iu");
+          return allitems.filter((product) => exactPhrase.test(getSearchableText(product)));
+        }),
+        Promise.resolve().then(() => fuseIndex.search(term).map(({ item }) => item)),
+        fetch(`/api/search?search=${encodeURIComponent(term)}`)
+          .then(async (response) => {
+            if (!response.ok) throw new Error("AI category search failed");
+            const data = await response.json();
+            const slug = data.response;
+            if (!slug) return [];
+            return allitems.filter(
+              (product) => product.category?.slug === slug || product.subcategory?.slug === slug
+            );
+          })
+          .catch((error) => {
+            console.error("AI category search unavailable:", error);
+            aiUnavailable = true;
+            return [];
+          }),
+      ]);
+
+      // Keep exact matches first, followed by fuzzy and AI matches; deduplicate by product ID.
+      const distinctProducts = new Map();
+      for (const product of [...exactMatches, ...fuzzyMatches, ...aiMatches]) {
+        if (product?.id && !distinctProducts.has(product.id)) {
+          distinctProducts.set(product.id, product);
+        }
+      }
+      setSearchResults([...distinctProducts.values()]);
+    } catch (error) {
+      console.error("Advanced product search failed:", error);
+      setSearchResults([]);
+    } finally {
+      setSearchState({ loading: false, aiUnavailable });
+    }
+  }, [allitems, fuseIndex]);
+
   useEffect(() => {
-    setQuery(searchParams.get("search") ?? "");
-  }, [searchParams]);
+    const nextQuery = searchParams.get("search") ?? "";
+    setQuery(nextQuery);
+    runAdvancedSearch(nextQuery);
+  }, [searchParams, runAdvancedSearch]);
   useEffect(() => {
     dispatch(setcart(JSON.parse(localStorage.getItem("item")) || []))
   }, [])
@@ -623,7 +700,8 @@ export default function ShopPage() {
   const activeCount = countActiveFilters(filters);
 
   const products = useMemo(() => {
-    const filtered = filterProducts(allitems, filters, query);
+    const sourceProducts = searchResults ?? allitems;
+    const filtered = filterProducts(sourceProducts, filters);
     if (filters.sort === "priceLow") {
       return [...filtered].sort((a, b) => Number(a.price) - Number(b.price));
     }
@@ -631,7 +709,7 @@ export default function ShopPage() {
       return [...filtered].sort((a, b) => Number(b.price) - Number(a.price));
     }
     return filtered;
-  }, [allitems, filters, query]);
+  }, [allitems, filters, searchResults]);
 
   // Removable chips under the toolbar
   const chips = [];
@@ -816,9 +894,20 @@ export default function ShopPage() {
         {/* Products */}
         <section>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-bold">
-              Products <span className="text-sm font-medium text-slate-400">({products.length})</span>
-            </h2>
+            <div>
+              <h2 className="text-lg font-bold">
+                Products <span className="text-sm font-medium text-slate-400">({products.length})</span>
+              </h2>
+              {query.trim() && (
+                <p className="mt-1 text-xs text-slate-500">
+                  {searchState.loading
+                    ? "Searching with exact phrase, fuzzy, and AI category matching..."
+                    : searchState.aiUnavailable
+                      ? "AI category matching is unavailable; showing exact and fuzzy matches."
+                      : `Advanced search results for "${query.trim()}"`}
+                </p>
+              )}
+            </div>
 
             <div className="flex items-center gap-2">
               <button
@@ -912,8 +1001,8 @@ export default function ShopPage() {
         filters={filters}
         onApply={setFilters}
         stores={allstores}
-        allitems={allitems}
-        query={query}
+        allitems={searchResults ?? allitems}
+        query=""
       />
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
     </div>
