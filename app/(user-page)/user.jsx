@@ -119,7 +119,7 @@ const PRICE_PRESETS = [
 ];
 
 function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&");
+  return value.split("").map((char) => ".*+?^${}()|[]\\".includes(char) ? "\\" + char : char).join("");
 }
 
 function getSearchableText(product) {
