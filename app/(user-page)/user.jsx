@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import axios from "axios";
 import { useDispatch, useSelector } from "react-redux";
 import {
   ShoppingBag,
@@ -119,7 +118,7 @@ const PRICE_PRESETS = [
 ];
 
 function filterProducts(items, f, query = "") {
-  const q = query.trim().toLowerCase();
+  const q = query.trim().toLocaleLowerCase();
   const min = f.min === "" ? null : Number(f.min);
   const max = f.max === "" ? null : Number(f.max);
 
@@ -129,8 +128,25 @@ function filterProducts(items, f, query = "") {
     if (min !== null && price < min) return false;
     if (max !== null && price > max) return false;
     if (f.inStock && p.stock <= 0) return false;
-    if (q && !p.name.toLowerCase().includes(q) && !p.store?.name?.toLowerCase().includes(q))
-      return false;
+
+    if (q) {
+      const searchableText = [
+        p.name,
+        p.description,
+        p.sku,
+        p.store?.name,
+        p.store?.description,
+        p.category?.name,
+        p.category?.label,
+        p.subcategory?.name,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLocaleLowerCase();
+
+      if (!searchableText.includes(q)) return false;
+    }
+
     return true;
   });
 }
@@ -584,11 +600,14 @@ export default function ShopPage() {
   const dispatch = useDispatch();
   const { allitems, allstores, cart, address, user } = useSelector((s) => s.user);
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => searchParams.get("search") ?? "");
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [cartOpen, setCartOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [searchResults, setSearchResults] = useState(null);
+
+  useEffect(() => {
+    setQuery(searchParams.get("search") ?? "");
+  }, [searchParams]);
   useEffect(() => {
     dispatch(setcart(JSON.parse(localStorage.getItem("item")) || []))
   }, [])
@@ -604,20 +623,15 @@ export default function ShopPage() {
   const activeCount = countActiveFilters(filters);
 
   const products = useMemo(() => {
-
-    const list = allitems;
-    let filteredlist
-    if (filters.sort === "priceLow") list.sort((a, b) => Number(a.price) - Number(b.price));
-    if (filters.sort === "priceHigh") list.sort((a, b) => Number(b.price) - Number(a.price));
-    if(searchResults){
-
-      filteredlist = list.filter(p => p?.category?.slug == String(searchResults))
-      filteredlist = filteredlist.length ? filteredlist : list.filter(p => p?.subcategory?.slug == String(searchResults))
-      console.log(filteredlist)
-      return filteredlist
+    const filtered = filterProducts(allitems, filters, query);
+    if (filters.sort === "priceLow") {
+      return [...filtered].sort((a, b) => Number(a.price) - Number(b.price));
     }
-    return list;
-  }, [allitems, filters, query,searchResults]);
+    if (filters.sort === "priceHigh") {
+      return [...filtered].sort((a, b) => Number(b.price) - Number(a.price));
+    }
+    return filtered;
+  }, [allitems, filters, query]);
 
   // Removable chips under the toolbar
   const chips = [];
@@ -644,37 +658,18 @@ export default function ShopPage() {
 
   const handleAdd = (product) => dispatch(addtocart({ item: product, quantity: 1 }));
   const handleChange = (id, quantity) => dispatch(updatecartqty({ id, quantity }));
-  const handlesearch = async (e) => {
+  const handlesearch = (e) => {
     e.preventDefault();
-    
-    try {
-      if (!query.trim()) {
-        setSearchResults(null);
-        return;
-      }
-      console.log("==========================")
-      const { data } = await axios.get("/api/search", {
-        params: {
-          search: query.trim()
-        }
-      });
 
-      setSearchResults(data.raw);
-      
-      const params = new URLSearchParams(searchParams.toString());
-      const q = query.trim();
+    const params = new URLSearchParams(searchParams.toString());
+    const q = query.trim();
 
-      if (q) params.set("search", q);
-      else params.delete("search");
+    if (q) params.set("search", q);
+    else params.delete("search");
 
-      params.delete("page"); // a new search should go back to page 1
-
-      const qs = params.toString();
-      router.push(qs ? `${pathname}?${qs}` : pathname);
-      console.log(data);
-    } catch (err) {
-      console.log(err);
-    }
+    params.delete("page");
+    const qs = params.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
   };
   // const handlesearch = async (e) => {
   //   try {
@@ -762,7 +757,11 @@ export default function ShopPage() {
                       type="button"
                       onClick={() => {
                         setQuery("");
-                        setSearchResults(null);
+                        const params = new URLSearchParams(searchParams.toString());
+                        params.delete("search");
+                        params.delete("page");
+                        const qs = params.toString();
+                        router.push(qs ? `${pathname}?${qs}` : pathname);
                       }}
                     >
                       <X size={17} />
