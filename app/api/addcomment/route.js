@@ -27,12 +27,10 @@ export const POST = async (req) => {
         text,userId:userid,productId:productid
       }
     })
-    const product = await prisma.product.findOne({
-      where:{
-        id:productid
-      }
-    })
-    return NextResponse.json({message:"Successfully created",product},{status:201}) 
+    return NextResponse.json(
+      { message: "Successfully created", comment },
+      { status: 201 }
+    ) 
   } catch (err) {
     console.log(err.message)
     return NextResponse.json({message:err.message},{status:500})
