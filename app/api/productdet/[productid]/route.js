@@ -12,6 +12,9 @@ export async function GET(req, { params }) {
       },
       include: {
         store: true,
+        comments: {
+          orderBy: { createdAt: "desc" },
+        },
       },
     });
 
