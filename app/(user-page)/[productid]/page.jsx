@@ -503,6 +503,71 @@ function Productpage({params}) {
             </div>
           </div>
         </section>
+
+        {/* Comments section - UI only */}
+        <section className="mt-8 rounded-3xl border border-gray-200 bg-white p-5 shadow-sm sm:p-8">
+          <div className="mb-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">
+              Community
+            </p>
+            <h2 className="mt-2 text-2xl font-bold tracking-tight text-gray-950">
+              Comments
+            </h2>
+            <p className="mt-1 text-sm text-gray-500">
+              Share your thoughts or ask a question about this product.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4 sm:p-5">
+            <label
+              htmlFor="product-comment"
+              className="mb-2 block text-sm font-semibold text-gray-800"
+            >
+              Add a comment
+            </label>
+            <textarea
+              id="product-comment"
+              name="comment"
+              rows={4}
+              placeholder="Write your comment here..."
+              className="w-full resize-y rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm leading-6 text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+            />
+            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-gray-500">
+                Keep your comment helpful and respectful.
+              </p>
+              <button
+                type="button"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-4 focus:ring-emerald-500/20"
+              >
+                Post comment
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-6 rounded-2xl border border-dashed border-gray-200 px-4 py-8 text-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                className="h-5 w-5"
+                aria-hidden="true"
+              >
+                <path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.7 8.7 0 0 1-4-.95L3 20l1.05-4.9A8.7 8.7 0 0 1 3 11.5 8.5 8.5 0 1 1 21 11.5Z" />
+                <path d="M8 11h.01M12 11h.01M16 11h.01" strokeWidth="2.5" strokeLinecap="round" />
+              </svg>
+            </div>
+            <p className="mt-3 text-sm font-semibold text-gray-800">
+              No comments to display yet
+            </p>
+            <p className="mt-1 text-sm text-gray-500">
+              Start the conversation by adding the first comment.
+            </p>
+          </div>
+        </section>
       </div>
     </main>
   );
