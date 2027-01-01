@@ -4,7 +4,7 @@ import { addtocart } from "@/redux/userslice";
 import axios from "axios";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 function Productpage({params}) {
@@ -14,11 +14,23 @@ function Productpage({params}) {
   const dispatch = useDispatch();
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [comments,setcomments] = useState([])
   const [error, setError] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
   const [added, setAdded] = useState(false);
-
+  const commentref = useRef(null)
+  const handlecomment = async () => {
+    try {
+      const text = commentref.current.value.trim()
+      const {data} = await axios.post(`/api/addcomment`,{
+        text,productid
+      })
+      setcomments([data.product.comments])
+    } catch (err) {
+      console.log(err)
+    }
+  }
   useEffect(() => {
     if (!productid) return;
 
@@ -35,6 +47,7 @@ function Productpage({params}) {
 
         if (!cancelled) {
           setProduct(data.product);
+          setcomments(data.product.comments)
           setSelectedImage(0);
           setQuantity(1);
         }
@@ -529,6 +542,7 @@ function Productpage({params}) {
               id="product-comment"
               name="comment"
               rows={4}
+              ref={commentref}
               placeholder="Write your comment here..."
               className="w-full resize-y rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm leading-6 text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
             />
@@ -538,7 +552,7 @@ function Productpage({params}) {
               </p>
               <button
                 type="button"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-4 focus:ring-emerald-500/20"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-4 focus:ring-emerald-500/20" onClick={handlecomment}
               >
                 Post comment
                 <span aria-hidden="true">→</span>
