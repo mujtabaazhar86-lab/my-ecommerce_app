@@ -22,11 +22,13 @@ function Productpage({params}) {
   const commentref = useRef(null)
   const handlecomment = async () => {
     try {
-      const text = commentref.current.value.trim()
+      const text = commentref.current?.value.trim()
+      if (!text) return
       const {data} = await axios.post(`/api/addcomment`,{
         text,productid
       })
-      setcomments([data.product.comments])
+      setcomments((currentComments) => [data.comment, ...currentComments])
+      commentref.current.value = ""
     } catch (err) {
       console.log(err)
     }
@@ -560,6 +562,7 @@ function Productpage({params}) {
             </div>
           </div>
 
+          {comments.length === 0 ? (
           <div className="mt-6 rounded-2xl border border-dashed border-gray-200 px-4 py-8 text-center">
             <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
               <svg
@@ -581,6 +584,18 @@ function Productpage({params}) {
               Start the conversation by adding the first comment.
             </p>
           </div>
+          ) : (
+            <div className="mt-6 space-y-4">
+              {comments.map((val) => (
+                <article key={val.id} className="rounded-2xl border border-gray-200 p-4">
+                  <p className="whitespace-pre-wrap text-sm leading-6 text-gray-700">{val.text}</p>
+                  <p className="mt-2 text-xs text-gray-400">
+                    {val.createdAt ? new Date(val.createdAt).toLocaleString() : ""}
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </main>
