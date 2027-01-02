@@ -1,17 +1,14 @@
-import { getServerSession } from "next-auth"
-import { authOptions } from "../auth/[...nextauth]/route"
-import { prisma } from "@/lib/prisma"
-import { NextResponse } from "next/server"
+import { getServerSession } from "next-auth";
+import { authOptions } from "../auth/[...nextauth]/route";
+import { prisma } from "@/lib/prisma";
+import { NextResponse } from "next/server";
 
 export const POST = async (req) => {
   try {
-    const {text,productid} = await req.json()
-    const usersessions = await getServerSession(authOptions)
+    const { text, productid } = await req.json();
+    const usersessions = await getServerSession(authOptions);
     if (!usersessions?.user?.id) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      )
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     if (!text?.trim() || !productid) {
       return NextResponse.json(
@@ -20,21 +17,32 @@ export const POST = async (req) => {
       );
     }
 
-    const userid = usersessions.user.id
+    const userid = usersessions.user.id;
 
     const comment = await prisma.comment.create({
-      data:{
-        text,userId:userid,productId:productid
-      }
-    })
-    const product = await prisma.product.findOne({
-      where:{
-        id:productid
-      }
-    })
-    return NextResponse.json({message:"Successfully created",product},{status:201}) 
+      data: {
+        text,
+        userId: userid,
+        productId: productid,
+      },
+    });
+    const product = await prisma.product.findFirst({
+      where: {
+        id: productid,
+      },
+      include: {
+        store: true,
+        comments: {
+          orderBy: { createdAt: "desc" },
+        },
+      },
+    });
+    return NextResponse.json(
+      { message: "Successfully created", product },
+      { status: 201 },
+    );
   } catch (err) {
-    console.log(err.message)
-    return NextResponse.json({message:err.message},{status:500})
+    console.log(err.message);
+    return NextResponse.json({ message: err.message }, { status: 500 });
   }
-}
+};

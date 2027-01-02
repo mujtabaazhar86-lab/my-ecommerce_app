@@ -26,7 +26,7 @@ function Productpage({params}) {
       const {data} = await axios.post(`/api/addcomment`,{
         text,productid
       })
-      setcomments([data.product.comments])
+      setcomments(data.product.comments)
     } catch (err) {
       console.log(err)
     }
