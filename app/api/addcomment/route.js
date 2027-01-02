@@ -20,6 +20,7 @@ export const POST = async (req) => {
     const userid = usersessions.user.id;
 
     const comment = await prisma.comment.create({
+<<<<<<< HEAD
       data: {
         text,
         userId: userid,
@@ -41,6 +42,16 @@ export const POST = async (req) => {
       { message: "Successfully created", product },
       { status: 201 },
     );
+=======
+      data:{
+        text,userId:userid,productId:productid
+      }
+    })
+    return NextResponse.json(
+      { message: "Successfully created", comment },
+      { status: 201 }
+    ) 
+>>>>>>> 811733375f02b567c9a9f08d330d03792cccf77b
   } catch (err) {
     console.log(err.message);
     return NextResponse.json({ message: err.message }, { status: 500 });
